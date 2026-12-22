@@ -45,9 +45,17 @@ def evaluate_logistic_baseline(
     if not splits:
         raise ValueError("at least one walk-forward split is required")
 
-    rows: list[FoldMetrics] = []
+    # Validate the entire sequence before fitting any models. Otherwise callers
+    # constructing splits directly can double-count or reorder held-out events.
+    previous_test_end = -1
     for fold_number, split in enumerate(splits, start=1):
         _validate_split(split, n_rows=len(frame), fold_number=fold_number)
+        if split.test[0] <= previous_test_end:
+            raise ValueError(f"fold {fold_number} test windows must be ordered and non-overlapping")
+        previous_test_end = int(split.test[-1])
+
+    rows: list[FoldMetrics] = []
+    for fold_number, split in enumerate(splits, start=1):
         train = frame.iloc[split.train].dropna(subset=feature_columns + [label_column])
         test = frame.iloc[split.test].dropna(subset=feature_columns + [label_column])
         if train.empty or test.empty:

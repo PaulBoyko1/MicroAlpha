@@ -128,3 +128,24 @@ def test_logistic_baseline_rejects_infinite_features() -> None:
             label_column="y",
             splits=[split],
         )
+
+
+@pytest.mark.parametrize(
+    ("first_start", "second_start"),
+    [(8, 9), (12, 8)],
+)
+def test_logistic_baseline_rejects_duplicate_or_reordered_test_rows(
+    first_start: int, second_start: int
+) -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    splits = [
+        WalkForwardSplit(train=np.arange(0, 6), test=np.arange(first_start, first_start + 4)),
+        WalkForwardSplit(train=np.arange(0, 6), test=np.arange(second_start, second_start + 4)),
+    ]
+    with pytest.raises(ValueError, match="non-overlapping"):
+        evaluate_logistic_baseline(
+            frame,
+            feature_columns=["x"],
+            label_column="y",
+            splits=splits,
+        )
