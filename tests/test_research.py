@@ -174,3 +174,34 @@ def test_logistic_baseline_accepts_increasing_unsigned_indices() -> None:
     )
     assert metrics.loc[0, "train_rows"] == 6
     assert metrics.loc[0, "test_rows"] == 4
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64])
+def test_evaluation_rejects_training_labels_reaching_test_window(dtype: type) -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    split = WalkForwardSplit(
+        train=np.arange(0, 6, dtype=dtype), test=np.arange(7, 12, dtype=dtype)
+    )
+    with pytest.raises(ValueError, match="purge.*label_horizon"):
+        evaluate_logistic_baseline(
+            frame, feature_columns=["x"], label_column="y", splits=[split], label_horizon=2
+        )
+
+
+def test_evaluation_accepts_boundary_safe_label_horizon() -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    split = WalkForwardSplit(train=np.arange(0, 6), test=np.arange(8, 12))
+    result = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split], label_horizon=2
+    )
+    assert result.loc[0, "test_rows"] == 4
+
+
+@pytest.mark.parametrize("horizon", [-1, True, 1.5])
+def test_evaluation_rejects_invalid_label_horizon(horizon: int) -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    split = WalkForwardSplit(train=np.arange(0, 6), test=np.arange(8, 12))
+    with pytest.raises(ValueError, match="label_horizon must be a non-negative integer"):
+        evaluate_logistic_baseline(
+            frame, feature_columns=["x"], label_column="y", splits=[split], label_horizon=horizon
+        )
