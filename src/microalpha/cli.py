@@ -89,6 +89,7 @@ def main() -> None:
         feature_columns=features,
         label_column=f"direction_{args.horizon}e",
         splits=splits,
+        label_horizon=args.horizon,
     )
     print(metrics.to_string(index=False))
     print("\nmean metrics")

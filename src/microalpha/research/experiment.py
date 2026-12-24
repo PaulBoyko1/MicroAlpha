@@ -31,8 +31,15 @@ def evaluate_logistic_baseline(
     feature_columns: list[str],
     label_column: str,
     splits: list[WalkForwardSplit],
+    label_horizon: int = 0,
 ) -> pd.DataFrame:
-    """Evaluate regularized logistic regression on validated chronological folds."""
+    """Evaluate regularized logistic regression on validated chronological folds.
+
+    For forward labels, supply their event horizon to reject training labels
+    whose information reaches the test window. Zero allows contemporaneous labels.
+    """
+    if isinstance(label_horizon, bool) or not isinstance(label_horizon, int) or label_horizon < 0:
+        raise ValueError("label_horizon must be a non-negative integer")
     if not feature_columns:
         raise ValueError("at least one feature column is required")
     if len(set(feature_columns)) != len(feature_columns):
@@ -49,7 +56,9 @@ def evaluate_logistic_baseline(
     # constructing splits directly can double-count or reorder held-out events.
     previous_test_end = -1
     for fold_number, split in enumerate(splits, start=1):
-        _validate_split(split, n_rows=len(frame), fold_number=fold_number)
+        _validate_split(
+            split, n_rows=len(frame), fold_number=fold_number, label_horizon=label_horizon
+        )
         if split.test[0] <= previous_test_end:
             raise ValueError(f"fold {fold_number} test windows must be ordered and non-overlapping")
         previous_test_end = int(split.test[-1])
@@ -93,11 +102,16 @@ def evaluate_logistic_baseline(
     return pd.DataFrame([row.__dict__ for row in rows])
 
 
-def _validate_split(split: WalkForwardSplit, *, n_rows: int, fold_number: int) -> None:
+def _validate_split(
+    split: WalkForwardSplit, *, n_rows: int, fold_number: int, label_horizon: int
+) -> None:
     _validate_indices(split.train, name="train", n_rows=n_rows, fold_number=fold_number)
     _validate_indices(split.test, name="test", n_rows=n_rows, fold_number=fold_number)
     if split.train[-1] >= split.test[0]:
         raise ValueError(f"fold {fold_number} train indices must precede test indices")
+    # Convert before arithmetic to avoid unsigned or fixed-width overflow.
+    if int(split.test[0]) - int(split.train[-1]) - 1 < label_horizon:
+        raise ValueError(f"fold {fold_number} purge must be at least label_horizon")
 
 
 def _validate_indices(
