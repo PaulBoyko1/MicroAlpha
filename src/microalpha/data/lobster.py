@@ -62,6 +62,15 @@ def _require_integer_valued(frame: pd.DataFrame, columns: list[str]) -> None:
             raise ValueError(f"column {column!r} must be integer-valued")
 
 
+def _require_nonnegative_int64_range(frame: pd.DataFrame, columns: list[str]) -> None:
+    """Reject large positive counts before their signed integer conversion wraps."""
+    for column in columns:
+        # Python's integer conversion preserves the exact maximum for integer
+        # columns, avoiding float comparison rounding at 2**63 - 1.
+        if int(frame[column].max()) > np.iinfo(np.int64).max:
+            raise ValueError(f"column {column!r} must fit in non-negative int64 range")
+
+
 def load_message_file(path: str | Path) -> pd.DataFrame:
     """Load a message CSV, rejecting malformed widths and coercive enum values."""
     frame = _read_exact_width(path, len(MESSAGE_COLUMNS), kind="message")
@@ -80,6 +89,8 @@ def load_message_file(path: str | Path) -> pd.DataFrame:
         raise ValueError("message order IDs must be non-negative")
     if (frame["size"] < 0).any():
         raise ValueError("message sizes must be non-negative")
+
+    _require_nonnegative_int64_range(frame, ["order_id", "size"])
 
     event_types = set(frame["event_type"].astype(int).unique())
     invalid_types = event_types - VALID_EVENT_TYPES
@@ -128,6 +139,8 @@ def load_orderbook_file(path: str | Path, *, levels: int) -> pd.DataFrame:
     _require_integer_valued(frame, size_columns + price_columns)
     if (frame[size_columns] < 0).any().any():
         raise ValueError("order-book sizes must be non-negative")
+
+    _require_nonnegative_int64_range(frame, size_columns)
 
     result = frame.copy()
     for level in range(1, levels + 1):
