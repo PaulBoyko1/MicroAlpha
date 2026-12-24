@@ -149,3 +149,28 @@ def test_logistic_baseline_rejects_duplicate_or_reordered_test_rows(
             label_column="y",
             splits=splits,
         )
+
+
+@pytest.mark.parametrize("partition", ["train", "test"])
+def test_logistic_baseline_rejects_decreasing_unsigned_indices(partition: str) -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    train = np.array([0, 1, 2, 5, 3], dtype=np.uint64)
+    test = np.array([4, 6, 7], dtype=np.uint64)
+    if partition == "test":
+        train = np.array([0, 1, 2], dtype=np.uint64)
+        test = np.array([4, 7, 6], dtype=np.uint64)
+    split = WalkForwardSplit(train=train, test=test)
+    with pytest.raises(ValueError, match=f"{partition} indices must be strictly increasing"):
+        evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
+
+
+def test_logistic_baseline_accepts_increasing_unsigned_indices() -> None:
+    frame = pd.DataFrame({"x": np.arange(20), "y": np.tile([-1, 1], 10)})
+    split = WalkForwardSplit(
+        train=np.arange(6, dtype=np.uint64), test=np.arange(8, 12, dtype=np.uint64)
+    )
+    metrics = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    assert metrics.loc[0, "train_rows"] == 6
+    assert metrics.loc[0, "test_rows"] == 4
