@@ -113,7 +113,8 @@ def _validate_indices(
         raise ValueError(f"fold {fold_number} {name} indices must be integers")
     if (indices < 0).any() or (indices >= n_rows).any():
         raise ValueError(f"fold {fold_number} {name} indices are out of bounds")
-    if not np.all(np.diff(indices) > 0):
+    # Compare directly: subtraction can wrap for unsigned integer indices.
+    if not np.all(indices[1:] > indices[:-1]):
         raise ValueError(f"fold {fold_number} {name} indices must be strictly increasing")
 
 
