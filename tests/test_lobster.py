@@ -89,3 +89,32 @@ def test_order_book_rejects_gapped_depth(tmp_path: Path) -> None:
     _write(book, [[999999999, 0, -999999999, 0, 1000200, 100, 1000000, 100]])
     with pytest.raises(ValueError, match="ask levels must be contiguous"):
         load_orderbook_file(book, levels=2)
+
+
+@pytest.mark.parametrize("column", ["order_id", "size"])
+@pytest.mark.parametrize("oversized", ["9223372036854775808", "9.223372036854776e18"])
+def test_message_loader_rejects_counts_outside_int64(
+    tmp_path: Path, column: str, oversized: str
+) -> None:
+    message = tmp_path / "message.csv"
+    order_id = oversized if column == "order_id" else "1"
+    size = oversized if column == "size" else "10"
+    message.write_text(f"1.0,1,{order_id},{size},1000000,1\n")
+    with pytest.raises(ValueError, match=f"{column}.*int64"):
+        load_message_file(message)
+
+
+@pytest.mark.parametrize("column", ["ask_size_1", "bid_size_1"])
+def test_book_loader_rejects_counts_outside_int64(tmp_path: Path, column: str) -> None:
+    book = tmp_path / "book.csv"
+    ask = "9223372036854775808" if column == "ask_size_1" else "100"
+    bid = "9223372036854775808" if column == "bid_size_1" else "100"
+    book.write_text(f"1000200,{ask},1000000,{bid}\n")
+    with pytest.raises(ValueError, match=f"{column}.*int64"):
+        load_orderbook_file(book, levels=1)
+
+
+def test_max_int64_count_is_preserved(tmp_path: Path) -> None:
+    message = tmp_path / "message.csv"
+    message.write_text("1.0,1,9223372036854775807,10,1000000,1\n")
+    assert load_message_file(message).loc[0, "order_id"] == np.iinfo(np.int64).max
