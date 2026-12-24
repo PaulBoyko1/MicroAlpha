@@ -91,6 +91,13 @@ def main() -> None:
         splits=splits,
         label_horizon=args.horizon,
     )
-    print(metrics.to_string(index=False))
-    print("\nmean metrics")
+    # Complete-case filtering can remove events from a held-out fold. Show
+    # the candidate count and coverage rather than making scores look universal.
+    report = metrics.assign(test_candidate_rows=[len(split.test) for split in splits])
+    report["test_coverage"] = report["test_rows"] / report["test_candidate_rows"]
+    print(report.to_string(index=False))
+    evaluated = int(report["test_rows"].sum())
+    candidates = int(report["test_candidate_rows"].sum())
+    print(f"\nheld-out row coverage: {evaluated}/{candidates} ({evaluated / candidates:.2%})")
+    print("\nmean metrics (equal-weight folds)")
     print(metrics.drop(columns=["fold", "train_rows", "test_rows"]).mean().to_string())
