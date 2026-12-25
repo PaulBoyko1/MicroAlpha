@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from microalpha.data.lobster import load_lobster_pair
+from microalpha.data.synthetic import write_synthetic_fixture
 from microalpha.features.book import add_book_features
 from microalpha.features.flow import add_event_flow_features, add_top_of_book_ofi
 from microalpha.research.experiment import evaluate_logistic_baseline
@@ -18,6 +19,11 @@ from microalpha.research.splits import expanding_walk_forward
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="microalpha")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    synthetic_parser = subparsers.add_parser(
+        "synthetic-fixture", help="create deterministic toy LOBSTER-format CSV files"
+    )
+    synthetic_parser.add_argument("directory", type=Path)
 
     inspect_parser = subparsers.add_parser("inspect", help="inspect a LOBSTER file pair")
     _add_data_args(inspect_parser)
@@ -47,7 +53,17 @@ def _enrich(message: Path, orderbook: Path, levels: int) -> pd.DataFrame:
 
 
 def main() -> None:
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.command == "synthetic-fixture":
+        try:
+            write_synthetic_fixture(args.directory)
+        except FileExistsError:
+            parser.error("synthetic fixture directory must not already exist")
+        print(f"Created deterministic synthetic fixture (80 rows, 1 level): {args.directory}")
+        print("Toy pipeline check only; not real market observations or predictive evidence.")
+        return
+
     frame = _enrich(args.message, args.orderbook, args.levels)
     if args.command == "inspect":
         columns = [

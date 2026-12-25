@@ -103,3 +103,21 @@ LOBSTER message + order book
 ## License
 
 Code is MIT licensed. Market data is not included and remains subject to the data provider's terms.
+
+
+### Reproducible synthetic smoke study
+
+No market data is needed to test the full CLI on an explicitly synthetic,
+deterministic 80-row, one-level toy fixture. Use a new output directory:
+
+```bash
+microalpha synthetic-fixture data/raw/toy-smoke
+microalpha inspect data/raw/toy-smoke/message.csv data/raw/toy-smoke/book.csv --levels 1
+microalpha research data/raw/toy-smoke/message.csv data/raw/toy-smoke/book.csv --levels 1 --horizon 1 --min-train 20 --test-size 10
+```
+
+This fixture exercises loading, feature construction, chronological evaluation and
+held-out coverage reporting, including deliberately excluded cross-trade events.
+It is neither a realistic order-book simulator nor a predictive performance
+benchmark. Do not interpret its scores as evidence of real-market performance.
+The generator refuses to overwrite existing directories.
