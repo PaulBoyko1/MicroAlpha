@@ -149,9 +149,20 @@ def _finite_feature_matrix(
 
 def _integer_labels(series: pd.Series, fold_number: int, partition: str) -> np.ndarray:
     try:
-        values = series.to_numpy(dtype=float)
+        numeric = pd.to_numeric(series, errors="raise")
     except (TypeError, ValueError) as exc:
         raise ValueError(f"fold {fold_number} {partition} labels must be numeric") from exc
-    if not np.isfinite(values).all() or not np.equal(values, np.floor(values)).all():
-        raise ValueError(f"fold {fold_number} {partition} labels must be finite integers")
-    return values.astype(int)
+
+    if pd.api.types.is_integer_dtype(numeric.dtype):
+        # Preserve integer class IDs exactly instead of passing through float64.
+        minimum, maximum = int(numeric.min()), int(numeric.max())
+    else:
+        values = numeric.to_numpy(dtype=float)
+        if not np.isfinite(values).all() or not np.equal(values, np.floor(values)).all():
+            raise ValueError(f"fold {fold_number} {partition} labels must be finite integers")
+        minimum, maximum = int(values.min()), int(values.max())
+
+    bounds = np.iinfo(np.int64)
+    if minimum < bounds.min or maximum > bounds.max:
+        raise ValueError(f"fold {fold_number} {partition} labels must fit in int64 range")
+    return numeric.to_numpy(dtype=np.int64)

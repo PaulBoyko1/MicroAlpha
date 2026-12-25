@@ -205,3 +205,23 @@ def test_evaluation_rejects_invalid_label_horizon(horizon: int) -> None:
         evaluate_logistic_baseline(
             frame, feature_columns=["x"], label_column="y", splits=[split], label_horizon=horizon
         )
+
+
+def test_evaluation_preserves_distinct_large_integer_labels() -> None:
+    large = 2**53
+    frame = pd.DataFrame({"x": np.tile([-1, 1], 10), "y": np.tile([large, large + 1], 10)})
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    metrics = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    assert metrics.loc[0, "accuracy"] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("partition", ["training", "test"])
+def test_evaluation_rejects_out_of_range_labels(partition: str) -> None:
+    labels = np.tile([0, 1], 10).astype(np.uint64)
+    labels[0 if partition == "training" else 10] = 2**63
+    frame = pd.DataFrame({"x": np.tile([-1, 1], 10), "y": labels})
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    with pytest.raises(ValueError, match=f"{partition} labels.*int64"):
+        evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
