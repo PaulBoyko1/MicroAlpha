@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+from importlib.metadata import version
 from pathlib import Path
 
 import pandas as pd
 
+from microalpha import __version__
 from microalpha.data.lobster import load_lobster_pair
 from microalpha.data.synthetic import write_synthetic_fixture
 from microalpha.features.book import add_book_features
@@ -36,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     research_parser.add_argument("--min-train", type=int, required=True)
     research_parser.add_argument("--test-size", type=int, required=True)
     research_parser.add_argument("--step-size", type=int)
+    research_parser.add_argument(
+        "--report-json", type=Path, help="write an exclusive, reproducible JSON research report"
+    )
     return parser
 
 
@@ -43,6 +50,14 @@ def _add_data_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("message", type=Path)
     parser.add_argument("orderbook", type=Path)
     parser.add_argument("--levels", type=int, default=10)
+
+
+def _input_fingerprints(message: Path, orderbook: Path) -> dict[str, str]:
+    fingerprints: dict[str, str] = {}
+    for name, path in (("message", message), ("orderbook", orderbook)):
+        with path.open("rb") as source:
+            fingerprints[name] = hashlib.file_digest(source, "sha256").hexdigest()
+    return fingerprints
 
 
 def _enrich(message: Path, orderbook: Path, levels: int) -> pd.DataFrame:
@@ -64,6 +79,11 @@ def main() -> None:
         print("Toy pipeline check only; not real market observations or predictive evidence.")
         return
 
+    fingerprint = None
+    if args.command == "research" and args.report_json is not None:
+        if args.report_json.exists():
+            parser.error("JSON report already exists")
+        fingerprint = _input_fingerprints(args.message, args.orderbook)
     frame = _enrich(args.message, args.orderbook, args.levels)
     if args.command == "inspect":
         columns = [
@@ -116,4 +136,40 @@ def main() -> None:
     candidates = int(report["test_candidate_rows"].sum())
     print(f"\nheld-out row coverage: {evaluated}/{candidates} ({evaluated / candidates:.2%})")
     print("\nmean metrics (equal-weight folds)")
-    print(metrics.drop(columns=["fold", "train_rows", "test_rows"]).mean().to_string())
+    means = metrics.drop(columns=["fold", "train_rows", "test_rows"]).mean()
+    print(means.to_string())
+    if args.report_json is not None:
+        if fingerprint != _input_fingerprints(args.message, args.orderbook):
+            parser.error("research input changed while generating the report")
+        payload = {
+            "schema_version": 1,
+            "package_version": __version__,
+            "dependencies": {
+                name: version(name) for name in ("numpy", "pandas", "scikit-learn")
+            },
+            "input_sha256": fingerprint,
+            "parameters": {
+                "levels": args.levels,
+                "horizon": args.horizon,
+                "neutral_bps": args.neutral_bps,
+                "min_train": args.min_train,
+                "test_size": args.test_size,
+                "step_size": args.test_size if args.step_size is None else args.step_size,
+                "purge_size": args.horizon,
+            },
+            "feature_columns": features,
+            "heldout": {
+                "evaluated_rows": evaluated,
+                "candidate_rows": candidates,
+                "coverage": evaluated / candidates,
+            },
+            "mean_metrics_equal_weight_folds": means.to_dict(),
+            "folds": report.to_dict(orient="records"),
+        }
+        encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        try:
+            with args.report_json.open("x", encoding="utf-8", newline="\n") as destination:
+                destination.write(encoded)
+        except FileExistsError:
+            parser.error("JSON report already exists")
+        print(f"JSON report: {args.report_json}")
