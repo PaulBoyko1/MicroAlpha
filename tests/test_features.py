@@ -80,3 +80,26 @@ def test_ofi_rejects_noncontiguous_sessions() -> None:
     )
     with pytest.raises(ValueError, match="contiguous session blocks"):
         add_top_of_book_ofi(frame, group_col="session")
+
+
+@pytest.mark.parametrize(
+    ("missing_row", "value"),
+    [(0, np.nan), (0, np.inf), (1, np.nan), (1, np.inf)],
+)
+def test_ofi_requires_complete_finite_adjacent_quote_sizes(
+    missing_row: int, value: float
+) -> None:
+    # A price improvement can normally use only the new size, while a price
+    # worsening uses only the old size. Missing counterpart sizes must not
+    # masquerade as complete observed order-book transitions.
+    frame = pd.DataFrame(
+        {
+            "bid_price_1": [100.0, 100.1] if missing_row == 0 else [100.1, 100.0],
+            "bid_size_1": [100.0, 120.0],
+            "ask_price_1": [101.0, 101.0],
+            "ask_size_1": [100.0, 100.0],
+        }
+    )
+    frame.loc[missing_row, "bid_size_1"] = value
+    result = add_top_of_book_ofi(frame)
+    assert np.isnan(result.loc[1, "top_of_book_ofi"])

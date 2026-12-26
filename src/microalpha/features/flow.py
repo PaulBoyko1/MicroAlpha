@@ -72,7 +72,13 @@ def add_top_of_book_ofi(
 
     bid_flow = np.where(bp > bp0, bs, np.where(bp == bp0, bs - bs0, -bs0))
     ask_flow = np.where(ap < ap0, ask_size, np.where(ap == ap0, ask_size - as0, -as0))
-    valid = bp.notna() & ap.notna() & bp0.notna() & ap0.notna()
+    # A transition requires complete finite quote snapshots. Even when a
+    # price move uses only one of the sizes in the formula, do not treat a
+    # missing counterpart as a fully observed order-book transition.
+    valid = (
+        np.isfinite(bp) & np.isfinite(bs) & np.isfinite(ap) & np.isfinite(ask_size)
+        & np.isfinite(bp0) & np.isfinite(bs0) & np.isfinite(ap0) & np.isfinite(as0)
+    )
     result["top_of_book_ofi"] = np.where(valid, bid_flow - ask_flow, np.nan)
     return result
 
