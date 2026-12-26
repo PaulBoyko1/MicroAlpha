@@ -121,3 +121,11 @@ held-out coverage reporting, including deliberately excluded cross-trade events.
 It is neither a realistic order-book simulator nor a predictive performance
 benchmark. Do not interpret its scores as evidence of real-market performance.
 The generator refuses to overwrite existing directories.
+
+
+Add `--report-json toy-results.json` to the research command to save the
+configuration, input SHA-256 fingerprints, dependency versions, fold metrics,
+and held-out coverage in a machine-readable report. It refuses to overwrite
+an existing file and checks whether input files changed during the run. The
+same inputs and software environment produce the same report; it does not
+include raw market data or absolute input paths.

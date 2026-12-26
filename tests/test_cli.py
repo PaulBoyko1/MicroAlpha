@@ -1,7 +1,10 @@
+import hashlib
+import json
 from pathlib import Path
 
 import pytest
 
+from microalpha import cli
 from microalpha.cli import main
 
 
@@ -64,3 +67,73 @@ def test_synthetic_fixture_is_deterministic_and_researchable(
         main()
     assert exc.value.code == 2
     assert (paths[0] / "message.csv").read_bytes() == original
+
+
+
+def test_research_json_report_is_reproducible_and_non_overwriting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = tmp_path / "toy"
+    monkeypatch.setattr("sys.argv", ["microalpha", "synthetic-fixture", str(fixture)])
+    main()
+    capsys.readouterr()
+    message = fixture / "message.csv"
+    book = fixture / "book.csv"
+    argv = [
+        "microalpha", "research", str(message), str(book),
+        "--levels", "1", "--horizon", "1", "--min-train", "20", "--test-size", "10",
+        "--report-json",
+    ]
+    first, second = tmp_path / "first.json", tmp_path / "second.json"
+    for path in (first, second):
+        monkeypatch.setattr("sys.argv", [*argv, str(path)])
+        main()
+    assert first.read_bytes() == second.read_bytes()
+    report = json.loads(first.read_text())
+    assert report["schema_version"] == 1
+    assert report["input_sha256"]["message"] == hashlib.sha256(message.read_bytes()).hexdigest()
+    assert report["input_sha256"]["orderbook"] == hashlib.sha256(book.read_bytes()).hexdigest()
+    assert report["parameters"]["horizon"] == 1
+    assert report["heldout"]["evaluated_rows"] == 47
+    assert report["heldout"]["candidate_rows"] == 50
+    assert report["heldout"]["coverage"] == pytest.approx(0.94)
+    assert len(report["folds"]) == 5
+
+    original = first.read_bytes()
+    monkeypatch.setattr("sys.argv", [*argv, str(first)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert first.read_bytes() == original
+
+
+
+def test_report_refuses_source_changes_during_research(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = tmp_path / "toy"
+    monkeypatch.setattr("sys.argv", ["microalpha", "synthetic-fixture", str(fixture)])
+    main()
+    message, book = fixture / "message.csv", fixture / "book.csv"
+    destination = tmp_path / "report.json"
+    real_enrich = cli._enrich
+
+    def mutate_after_enrich(message_path: Path, book_path: Path, levels: int):
+        frame = real_enrich(message_path, book_path, levels)
+        with message_path.open("a") as source:
+            source.write("\n")
+        return frame
+
+    monkeypatch.setattr(cli, "_enrich", mutate_after_enrich)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "microalpha", "research", str(message), str(book),
+            "--levels", "1", "--horizon", "1", "--min-train", "20", "--test-size", "10",
+            "--report-json", str(destination),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert not destination.exists()
