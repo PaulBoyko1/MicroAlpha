@@ -23,6 +23,9 @@ class FoldMetrics:
     accuracy: float
     balanced_accuracy: float
     macro_f1: float
+    train_classes: int
+    test_classes: int
+    unseen_test_rows: int
 
 
 def evaluate_logistic_baseline(
@@ -97,6 +100,9 @@ def evaluate_logistic_baseline(
                 accuracy=float(accuracy_score(y_test, predicted)),
                 balanced_accuracy=float(balanced_accuracy_score(y_test, predicted)),
                 macro_f1=float(f1_score(y_test, predicted, average="macro", zero_division=0)),
+                train_classes=len(classes),
+                test_classes=len(np.unique(y_test)),
+                unseen_test_rows=int(np.count_nonzero(~np.isin(y_test, classes))),
             )
         )
     return pd.DataFrame([row.__dict__ for row in rows])

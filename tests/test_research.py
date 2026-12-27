@@ -86,6 +86,9 @@ def test_logistic_baseline_returns_fold_metrics() -> None:
         "accuracy",
         "balanced_accuracy",
         "macro_f1",
+        "train_classes",
+        "test_classes",
+        "unseen_test_rows",
     ]
     assert len(metrics) == 2
 
@@ -237,3 +240,21 @@ def test_grouped_labels_reject_first_session_reappearance_with_nullable_dtype(
     frame = pd.DataFrame({"midprice": [100.0, 101.0, 102.0], "session": sessions})
     with pytest.raises(ValueError, match="contiguous session blocks"):
         add_forward_midprice_labels(frame, horizon_events=1, group_col="session")
+
+
+def test_evaluation_reports_heldout_classes_absent_from_training() -> None:
+    frame = pd.DataFrame(
+        {
+            "x": [-2.0, 2.0, -1.0, 1.0, -2.0, 2.0, 1.0, -1.0],
+            "y": [-1, 1, -1, 1, -1, 0, 0, 1],
+        }
+    )
+    split = WalkForwardSplit(train=np.arange(4), test=np.arange(4, 8))
+    result = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    assert result.loc[0, "train_classes"] == 2
+    assert result.loc[0, "test_classes"] == 3
+    assert result.loc[0, "unseen_test_rows"] == 2
+    # Unseen classes must remain in the evaluated denominator.
+    assert result.loc[0, "test_rows"] == 4
