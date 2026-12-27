@@ -98,6 +98,13 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
     assert report["heldout"]["candidate_rows"] == 50
     assert report["heldout"]["coverage"] == pytest.approx(0.94)
     assert len(report["folds"]) == 5
+    assert report["heldout"]["unseen_label_rows"] == 0
+    assert all(fold["train_classes"] == 2 for fold in report["folds"])
+    assert all(fold["test_classes"] == 2 for fold in report["folds"])
+    assert all(fold["unseen_test_rows"] == 0 for fold in report["folds"])
+    assert set(report["mean_metrics_equal_weight_folds"]) == {
+        "accuracy", "majority_accuracy", "balanced_accuracy", "macro_f1"
+    }
 
     original = first.read_bytes()
     monkeypatch.setattr("sys.argv", [*argv, str(first)])

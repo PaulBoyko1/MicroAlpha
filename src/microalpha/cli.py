@@ -135,8 +135,10 @@ def main() -> None:
     evaluated = int(report["test_rows"].sum())
     candidates = int(report["test_candidate_rows"].sum())
     print(f"\nheld-out row coverage: {evaluated}/{candidates} ({evaluated / candidates:.2%})")
+    unseen = int(report["unseen_test_rows"].sum())
+    print(f"held-out rows with labels absent from training: {unseen}/{evaluated}")
     print("\nmean metrics (equal-weight folds)")
-    means = metrics.drop(columns=["fold", "train_rows", "test_rows"]).mean()
+    means = metrics[["majority_accuracy", "accuracy", "balanced_accuracy", "macro_f1"]].mean()
     print(means.to_string())
     if args.report_json is not None:
         if fingerprint != _input_fingerprints(args.message, args.orderbook):
@@ -162,6 +164,7 @@ def main() -> None:
                 "evaluated_rows": evaluated,
                 "candidate_rows": candidates,
                 "coverage": evaluated / candidates,
+                "unseen_label_rows": unseen,
             },
             "mean_metrics_equal_weight_folds": means.to_dict(),
             "folds": report.to_dict(orient="records"),

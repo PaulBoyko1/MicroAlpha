@@ -129,3 +129,10 @@ and held-out coverage in a machine-readable report. It refuses to overwrite
 an existing file and checks whether input files changed during the run. The
 same inputs and software environment produce the same report; it does not
 include raw market data or absolute input paths.
+
+
+Each fold also reports its distinct training and held-out class counts and the
+number of held-out rows whose labels were absent from the corresponding
+training set. Such rows remain in the score denominator; their count diagnoses
+class-support changes that a fitted classifier cannot predict. These counts
+are diagnostics, not additional accuracy metrics.
