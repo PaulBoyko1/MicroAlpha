@@ -86,6 +86,8 @@ def add_top_of_book_ofi(
 def _validate_session_groups(groups: pd.Series, *, name: str) -> None:
     if groups.isna().any():
         raise ValueError(f"group column {name!r} must not contain missing values")
-    starts = groups.ne(groups.shift())
+    # Nullable dtypes return NA for the first comparison against shift().
+    # That first row is a real session start and must participate in duplicate checks.
+    starts = groups.ne(groups.shift()).fillna(True)
     if groups.loc[starts].duplicated().any():
         raise ValueError(f"group column {name!r} must form contiguous session blocks")

@@ -103,3 +103,23 @@ def test_ofi_requires_complete_finite_adjacent_quote_sizes(
     frame.loc[missing_row, "bid_size_1"] = value
     result = add_top_of_book_ofi(frame)
     assert np.isnan(result.loc[1, "top_of_book_ofi"])
+
+
+@pytest.mark.parametrize(
+    "sessions",
+    [pd.Series(["A", "B", "A"], dtype="string"), pd.Series([1, 2, 1], dtype="Int64")],
+)
+def test_ofi_rejects_first_session_reappearance_with_nullable_dtype(
+    sessions: pd.Series
+) -> None:
+    frame = pd.DataFrame(
+        {
+            "session": sessions,
+            "bid_price_1": [100.0, 100.0, 100.0],
+            "bid_size_1": [100, 100, 100],
+            "ask_price_1": [100.1, 100.1, 100.1],
+            "ask_size_1": [100, 100, 100],
+        }
+    )
+    with pytest.raises(ValueError, match="contiguous session blocks"):
+        add_top_of_book_ofi(frame, group_col="session")

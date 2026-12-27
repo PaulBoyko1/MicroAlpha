@@ -225,3 +225,15 @@ def test_evaluation_rejects_out_of_range_labels(partition: str) -> None:
     split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
     with pytest.raises(ValueError, match=f"{partition} labels.*int64"):
         evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
+
+
+@pytest.mark.parametrize(
+    "sessions",
+    [pd.Series(["A", "B", "A"], dtype="string"), pd.Series([1, 2, 1], dtype="Int64")],
+)
+def test_grouped_labels_reject_first_session_reappearance_with_nullable_dtype(
+    sessions: pd.Series
+) -> None:
+    frame = pd.DataFrame({"midprice": [100.0, 101.0, 102.0], "session": sessions})
+    with pytest.raises(ValueError, match="contiguous session blocks"):
+        add_forward_midprice_labels(frame, horizon_events=1, group_col="session")
