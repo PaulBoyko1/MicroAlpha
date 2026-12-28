@@ -138,8 +138,22 @@ def main() -> None:
     unseen = int(report["unseen_test_rows"].sum())
     print(f"held-out rows with labels absent from training: {unseen}/{evaluated}")
     print("\nmean metrics (equal-weight folds)")
-    means = metrics[["majority_accuracy", "accuracy", "balanced_accuracy", "macro_f1"]].mean()
+    scores = metrics[["majority_accuracy", "accuracy", "balanced_accuracy", "macro_f1"]]
+    means = scores.mean()
     print(means.to_string())
+    variation = {
+        name: {
+            "minimum": float(scores[name].min()),
+            "maximum": float(scores[name].max()),
+            "population_std": float(scores[name].std(ddof=0)) if len(scores) > 1 else None,
+        }
+        for name in scores.columns
+    }
+    print("\nobserved fold metric variation (descriptive, not confidence intervals)")
+    if len(scores) == 1:
+        print("variability unavailable for one fold")
+    else:
+        print(pd.DataFrame.from_dict(variation, orient="index").to_string())
     if args.report_json is not None:
         if fingerprint != _input_fingerprints(args.message, args.orderbook):
             parser.error("research input changed while generating the report")
@@ -167,6 +181,7 @@ def main() -> None:
                 "unseen_label_rows": unseen,
             },
             "mean_metrics_equal_weight_folds": means.to_dict(),
+            "fold_metric_variation": {"fold_count": len(scores), "metrics": variation},
             "folds": report.to_dict(orient="records"),
         }
         encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"

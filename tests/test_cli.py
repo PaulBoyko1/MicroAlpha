@@ -1,5 +1,6 @@
 import hashlib
 import json
+import statistics
 from pathlib import Path
 
 import pytest
@@ -98,6 +99,13 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
     assert report["heldout"]["candidate_rows"] == 50
     assert report["heldout"]["coverage"] == pytest.approx(0.94)
     assert len(report["folds"]) == 5
+    variation = report["fold_metric_variation"]
+    assert variation["fold_count"] == 5
+    for name, values in variation["metrics"].items():
+        observations = [fold[name] for fold in report["folds"]]
+        assert values["minimum"] == min(observations)
+        assert values["maximum"] == max(observations)
+        assert values["population_std"] == pytest.approx(statistics.pstdev(observations))
     assert report["heldout"]["unseen_label_rows"] == 0
     assert all(fold["train_classes"] == 2 for fold in report["folds"])
     assert all(fold["test_classes"] == 2 for fold in report["folds"])
@@ -144,3 +152,27 @@ def test_report_refuses_source_changes_during_research(
         main()
     assert exc.value.code == 2
     assert not destination.exists()
+
+
+
+def test_single_fold_report_has_no_variability_estimate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = tmp_path / "toy"
+    monkeypatch.setattr("sys.argv", ["microalpha", "synthetic-fixture", str(fixture)])
+    main()
+    capsys.readouterr()
+    destination = tmp_path / "single.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "microalpha", "research", str(fixture / "message.csv"), str(fixture / "book.csv"),
+            "--levels", "1", "--horizon", "1", "--min-train", "60", "--test-size", "10",
+            "--report-json", str(destination),
+        ],
+    )
+    main()
+    assert "variability unavailable for one fold" in capsys.readouterr().out
+    variation = json.loads(destination.read_text())["fold_metric_variation"]
+    assert variation["fold_count"] == 1
+    assert all(values["population_std"] is None for values in variation["metrics"].values())

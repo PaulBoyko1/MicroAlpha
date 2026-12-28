@@ -136,3 +136,10 @@ number of held-out rows whose labels were absent from the corresponding
 training set. Such rows remain in the score denominator; their count diagnoses
 class-support changes that a fitted classifier cannot predict. These counts
 are diagnostics, not additional accuracy metrics.
+
+
+CLI and JSON reports show the observed minimum, maximum and population standard
+deviation across the completed folds for each score. With one fold, dispersion
+is unavailable (JSON uses null). These descriptive statistics are not
+confidence intervals: successive walk-forward folds can be dependent, and
+their test row counts may differ.
