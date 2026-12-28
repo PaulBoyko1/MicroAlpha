@@ -123,3 +123,43 @@ def test_ofi_rejects_first_session_reappearance_with_nullable_dtype(
     )
     with pytest.raises(ValueError, match="contiguous session blocks"):
         add_top_of_book_ofi(frame, group_col="session")
+
+
+@pytest.mark.parametrize("unknown", [np.nan, -1.0, np.inf])
+def test_depth_imbalance_does_not_treat_invalid_size_as_observed(unknown: float) -> None:
+    frame = pd.DataFrame(
+        {
+            "ask_price_1": [101.0],
+            "bid_price_1": [100.0],
+            "ask_size_1": [100.0],
+            "bid_size_1": [100.0],
+            "ask_size_2": [unknown],
+            "bid_size_2": [100.0],
+        }
+    )
+    assert np.isnan(add_book_features(frame, levels=2).loc[0, "depth_imbalance_2"])
+
+
+def test_depth_imbalance_preserves_explicit_zero_size() -> None:
+    frame = pd.DataFrame(
+        {
+            "ask_price_1": [101.0],
+            "bid_price_1": [100.0],
+            "ask_size_1": [100.0],
+            "bid_size_1": [100.0],
+            "ask_size_2": [0.0],
+            "bid_size_2": [100.0],
+        }
+    )
+    assert add_book_features(frame, levels=2).loc[0, "depth_imbalance_2"] == pytest.approx(1/3)
+
+
+def test_top_imbalance_and_microprice_reject_negative_size() -> None:
+    frame = pd.DataFrame(
+        {"ask_price_1": [101.0], "bid_price_1": [100.0],
+         "ask_size_1": [-1.0], "bid_size_1": [100.0]}
+    )
+    result = add_book_features(frame)
+    assert np.isnan(result.loc[0, "queue_imbalance"])
+    assert np.isnan(result.loc[0, "microprice"])
+    assert np.isnan(result.loc[0, "depth_imbalance_1"])

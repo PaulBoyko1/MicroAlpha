@@ -32,7 +32,8 @@ def add_book_features(frame: pd.DataFrame, *, levels: int = 1) -> pd.DataFrame:
     )
 
     top_depth = bid_size + ask_size
-    valid_top = two_sided & (top_depth > 0)
+    valid_sizes = np.isfinite(bid_size) & np.isfinite(ask_size) & (bid_size >= 0) & (ask_size >= 0)
+    valid_top = two_sided & valid_sizes & np.isfinite(top_depth) & (top_depth > 0)
     result["queue_imbalance"] = np.where(
         valid_top,
         (bid_size - ask_size) / top_depth,
@@ -53,7 +54,7 @@ def add_book_features(frame: pd.DataFrame, *, levels: int = 1) -> pd.DataFrame:
     ask_depth = _sum_levels(result, "ask_size", levels)
     total_depth = bid_depth + ask_depth
     result[f"depth_imbalance_{levels}"] = np.where(
-        total_depth > 0,
+        np.isfinite(total_depth) & (total_depth > 0),
         (bid_depth - ask_depth) / total_depth,
         np.nan,
     )
@@ -65,4 +66,8 @@ def _sum_levels(frame: pd.DataFrame, prefix: str, levels: int) -> pd.Series:
     missing = [column for column in columns if column not in frame.columns]
     if missing:
         raise ValueError(f"requested depth level is unavailable: {missing[0]}")
-    return frame[columns].astype(float).sum(axis=1)
+    sizes = frame[columns].astype(float)
+    # An explicitly observed zero is legitimate; missing or invalid depth
+    # must not be treated as zero when computing the imbalance.
+    valid_sizes = sizes.where(np.isfinite(sizes) & (sizes >= 0))
+    return valid_sizes.sum(axis=1, min_count=levels)
