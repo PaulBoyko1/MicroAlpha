@@ -143,3 +143,10 @@ deviation across the completed folds for each score. With one fold, dispersion
 is unavailable (JSON uses null). These descriptive statistics are not
 confidence intervals: successive walk-forward folds can be dependent, and
 their test row counts may differ.
+
+
+Training coverage is also recorded for each fold, based on candidate rows
+before complete-case filtering. JSON reports include zero-based, half-open
+candidate train/test row bounds and the actual purge row count. These offsets
+refer to the original loaded row sequence, not to the filtered training or
+test matrices, allowing chronology checks without exposing raw data.
