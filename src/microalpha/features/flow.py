@@ -76,8 +76,14 @@ def add_top_of_book_ofi(
     # price move uses only one of the sizes in the formula, do not treat a
     # missing counterpart as a fully observed order-book transition.
     valid = (
-        np.isfinite(bp) & np.isfinite(bs) & np.isfinite(ap) & np.isfinite(ask_size)
-        & np.isfinite(bp0) & np.isfinite(bs0) & np.isfinite(ap0) & np.isfinite(as0)
+        np.isfinite(bp.to_numpy(dtype=float))
+        & np.isfinite(bs.to_numpy(dtype=float))
+        & np.isfinite(ap.to_numpy(dtype=float))
+        & np.isfinite(ask_size.to_numpy(dtype=float))
+        & np.isfinite(bp0.to_numpy(dtype=float))
+        & np.isfinite(bs0.to_numpy(dtype=float))
+        & np.isfinite(ap0.to_numpy(dtype=float))
+        & np.isfinite(as0.to_numpy(dtype=float))
     )
     result["top_of_book_ofi"] = np.where(valid, bid_flow - ask_flow, np.nan)
     return result
