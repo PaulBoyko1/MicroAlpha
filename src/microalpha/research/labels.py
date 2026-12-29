@@ -42,14 +42,19 @@ def add_forward_midprice_labels(
         _validate_session_groups(groups, name=group_col)
         future = current.groupby(groups, sort=False).shift(-horizon)
 
-    returns_bps = (future / current - 1.0) * 10_000.0
+    # Subtract prices before division to avoid cancellation near the neutral
+    # threshold (e.g. a move from 100 to 101 is exactly 100 bps).
+    invalid = future.isna() | current.isna()
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+        returns_bps = ((future - current) / current) * 10_000.0
+    if not np.isfinite(returns_bps.loc[~invalid].to_numpy(dtype=float)).all():
+        raise ValueError("forward returns must be finite for observed price pairs")
     result[f"forward_return_{horizon}e_bps"] = returns_bps
     label = np.select(
         [returns_bps > neutral, returns_bps < -neutral],
         [1, -1],
         default=0,
     ).astype(float)
-    invalid = future.isna() | current.isna()
     label[invalid.to_numpy()] = np.nan
     result[f"direction_{horizon}e"] = label
     return result

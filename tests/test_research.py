@@ -258,3 +258,27 @@ def test_evaluation_reports_heldout_classes_absent_from_training() -> None:
     assert result.loc[0, "unseen_test_rows"] == 2
     # Unseen classes must remain in the evaluated denominator.
     assert result.loc[0, "test_rows"] == 4
+
+
+@pytest.mark.parametrize("future", [99.0, 101.0])
+def test_exact_neutral_boundary_remains_neutral(future: float) -> None:
+    frame = pd.DataFrame({"midprice": [100.0, future]})
+    result = add_forward_midprice_labels(frame, horizon_events=1, neutral_bps=100.0)
+    assert result.loc[0, "direction_1e"] == 0
+    assert abs(result.loc[0, "forward_return_1e_bps"]) == 100.0
+
+
+def test_forward_label_rejects_nonrepresentable_return() -> None:
+    frame = pd.DataFrame({"midprice": [np.finfo(float).tiny, np.finfo(float).max]})
+    with pytest.raises(ValueError, match="forward returns must be finite"):
+        add_forward_midprice_labels(frame, horizon_events=1)
+
+
+@pytest.mark.parametrize(("future", "direction"), [(98.99, -1), (101.01, 1), (100.99, 0)])
+def test_neutral_boundary_still_distinguishes_nearby_returns(
+    future: float, direction: int
+) -> None:
+    frame = pd.DataFrame({"midprice": [100.0, future]})
+    assert add_forward_midprice_labels(
+        frame, horizon_events=1, neutral_bps=100.0
+    ).loc[0, "direction_1e"] == direction
