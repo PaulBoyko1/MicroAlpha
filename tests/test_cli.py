@@ -99,6 +99,15 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
     assert report["heldout"]["candidate_rows"] == 50
     assert report["heldout"]["coverage"] == pytest.approx(0.94)
     assert len(report["folds"]) == 5
+    for i, fold in enumerate(report["folds"]):
+        train_end = 20 + 10 * i
+        assert fold["train_start_row"] == 0
+        assert fold["train_end_row_exclusive"] == train_end
+        assert fold["test_start_row"] == train_end + 1
+        assert fold["test_end_row_exclusive"] == train_end + 11
+        assert fold["purge_rows"] == 1
+        assert fold["train_candidate_rows"] == train_end
+        assert fold["train_coverage"] == pytest.approx(fold["train_rows"] / train_end)
     variation = report["fold_metric_variation"]
     assert variation["fold_count"] == 5
     for name, values in variation["metrics"].items():

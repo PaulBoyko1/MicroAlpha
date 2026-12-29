@@ -129,7 +129,11 @@ def main() -> None:
     )
     # Complete-case filtering can remove events from a held-out fold. Show
     # the candidate count and coverage rather than making scores look universal.
-    report = metrics.assign(test_candidate_rows=[len(split.test) for split in splits])
+    report = metrics.assign(
+        train_candidate_rows=[len(split.train) for split in splits],
+        test_candidate_rows=[len(split.test) for split in splits],
+    )
+    report["train_coverage"] = report["train_rows"] / report["train_candidate_rows"]
     report["test_coverage"] = report["test_rows"] / report["test_candidate_rows"]
     print(report.to_string(index=False))
     evaluated = int(report["test_rows"].sum())
@@ -157,6 +161,15 @@ def main() -> None:
     if args.report_json is not None:
         if fingerprint != _input_fingerprints(args.message, args.orderbook):
             parser.error("research input changed while generating the report")
+        # These are original positional candidate windows, before NaN
+        # filtering. Half-open bounds make the purge independently auditable.
+        fold_audit = report.assign(
+            train_start_row=[int(split.train[0]) for split in splits],
+            train_end_row_exclusive=[int(split.train[-1]) + 1 for split in splits],
+            test_start_row=[int(split.test[0]) for split in splits],
+            test_end_row_exclusive=[int(split.test[-1]) + 1 for split in splits],
+            purge_rows=[int(split.test[0]) - int(split.train[-1]) - 1 for split in splits],
+        )
         payload = {
             "schema_version": 1,
             "package_version": __version__,
@@ -182,7 +195,7 @@ def main() -> None:
             },
             "mean_metrics_equal_weight_folds": means.to_dict(),
             "fold_metric_variation": {"fold_count": len(scores), "metrics": variation},
-            "folds": report.to_dict(orient="records"),
+            "folds": fold_audit.to_dict(orient="records"),
         }
         encoded = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
         try:
