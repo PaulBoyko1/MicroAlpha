@@ -144,21 +144,41 @@ def _finite_feature_matrix(
     fold_number: int,
     partition: str,
 ) -> np.ndarray:
+    selected = frame[feature_columns]
+    if any(_nonreal_dtype(dtype) for dtype in selected.dtypes):
+        raise ValueError(f"fold {fold_number} {partition} features must be real numeric values")
     try:
-        values = frame[feature_columns].to_numpy(dtype=float)
+        numeric: pd.DataFrame = selected.apply(pd.to_numeric, errors="raise")
     except (TypeError, ValueError) as exc:
         raise ValueError(f"fold {fold_number} {partition} features must be numeric") from exc
+    if any(_nonreal_dtype(dtype) for dtype in numeric.dtypes):
+        raise ValueError(f"fold {fold_number} {partition} features must be real numeric values")
+    values = numeric.to_numpy(dtype=float)
     if not np.isfinite(values).all():
         raise ValueError(f"fold {fold_number} {partition} features must be finite")
     return values
 
 
+def _nonreal_dtype(dtype: np.dtype | pd.api.extensions.ExtensionDtype) -> bool:
+    # Real numeric inputs must not silently lose imaginary components or
+    # acquire an arbitrary timestamp unit through coercion.
+    return (
+        pd.api.types.is_complex_dtype(dtype)
+        or pd.api.types.is_datetime64_any_dtype(dtype)
+        or pd.api.types.is_timedelta64_dtype(dtype)
+    )
+
+
 def _integer_labels(series: pd.Series, fold_number: int, partition: str) -> np.ndarray:
+    if _nonreal_dtype(series.dtype):
+        raise ValueError(f"fold {fold_number} {partition} labels must be real numeric values")
     try:
         numeric = pd.to_numeric(series, errors="raise")
     except (TypeError, ValueError) as exc:
         raise ValueError(f"fold {fold_number} {partition} labels must be numeric") from exc
 
+    if _nonreal_dtype(numeric.dtype):
+        raise ValueError(f"fold {fold_number} {partition} labels must be real numeric values")
     if pd.api.types.is_integer_dtype(numeric.dtype):
         # Preserve integer class IDs exactly instead of passing through float64.
         minimum, maximum = int(numeric.min()), int(numeric.max())
