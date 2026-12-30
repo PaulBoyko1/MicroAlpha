@@ -91,7 +91,8 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
         main()
     assert first.read_bytes() == second.read_bytes()
     report = json.loads(first.read_text())
-    assert report["schema_version"] == 1
+    assert report["schema_version"] == 2
+    assert report["metric_definitions"]["macro_f1_label_support"] == "observed_heldout_labels"
     assert report["input_sha256"]["message"] == hashlib.sha256(message.read_bytes()).hexdigest()
     assert report["input_sha256"]["orderbook"] == hashlib.sha256(book.read_bytes()).hexdigest()
     assert report["parameters"]["horizon"] == 1
@@ -120,7 +121,8 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
     assert all(fold["test_classes"] == 2 for fold in report["folds"])
     assert all(fold["unseen_test_rows"] == 0 for fold in report["folds"])
     assert set(report["mean_metrics_equal_weight_folds"]) == {
-        "accuracy", "majority_accuracy", "balanced_accuracy", "macro_f1"
+        "accuracy", "majority_accuracy", "balanced_accuracy", "macro_f1",
+        "majority_balanced_accuracy", "majority_macro_f1",
     }
 
     original = first.read_bytes()

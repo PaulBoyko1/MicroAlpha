@@ -26,6 +26,8 @@ class FoldMetrics:
     train_classes: int
     test_classes: int
     unseen_test_rows: int
+    majority_balanced_accuracy: float
+    majority_macro_f1: float
 
 
 def evaluate_logistic_baseline(
@@ -91,6 +93,9 @@ def evaluate_logistic_baseline(
         )
         model.fit(x_train, y_train)
         predicted = model.predict(x_test)
+        # Both classifiers' macro-F1 use exactly the categories supported by
+        # the held-out labels, regardless of which categories are predicted.
+        test_labels = np.unique(y_test)
         rows.append(
             FoldMetrics(
                 fold=fold_number,
@@ -99,10 +104,16 @@ def evaluate_logistic_baseline(
                 majority_accuracy=float(accuracy_score(y_test, majority_pred)),
                 accuracy=float(accuracy_score(y_test, predicted)),
                 balanced_accuracy=float(balanced_accuracy_score(y_test, predicted)),
-                macro_f1=float(f1_score(y_test, predicted, average="macro", zero_division=0)),
+                macro_f1=float(f1_score(
+                    y_test, predicted, labels=test_labels, average="macro", zero_division=0
+                )),
                 train_classes=len(classes),
-                test_classes=len(np.unique(y_test)),
+                test_classes=len(test_labels),
                 unseen_test_rows=int(np.count_nonzero(~np.isin(y_test, classes))),
+                majority_balanced_accuracy=float(balanced_accuracy_score(y_test, majority_pred)),
+                majority_macro_f1=float(f1_score(
+                    y_test, majority_pred, labels=test_labels, average="macro", zero_division=0
+                )),
             )
         )
     return pd.DataFrame([row.__dict__ for row in rows])

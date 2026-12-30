@@ -150,3 +150,13 @@ before complete-case filtering. JSON reports include zero-based, half-open
 candidate train/test row bounds and the actual purge row count. These offsets
 refer to the original loaded row sequence, not to the filtered training or
 test matrices, allowing chronology checks without exposing raw data.
+
+
+The majority-class comparator now reports accuracy, balanced accuracy and
+macro-F1 alongside the fitted model. Both macro-F1 scores average exactly
+the classes present in each fold's held-out labels, including unseen labels
+with zero true-positive recall. This uses one common evaluation support for
+both classifiers; compared with earlier reports, macro-F1 may differ when
+a prediction includes a class absent from the held-out labels.
+
+JSON schema version 2 explicitly declares this macro-F1 label support.
