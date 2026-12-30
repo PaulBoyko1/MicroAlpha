@@ -89,6 +89,8 @@ def test_logistic_baseline_returns_fold_metrics() -> None:
         "train_classes",
         "test_classes",
         "unseen_test_rows",
+        "majority_balanced_accuracy",
+        "majority_macro_f1",
     ]
     assert len(metrics) == 2
 
@@ -310,3 +312,35 @@ def test_evaluation_rejects_datetime_labels_instead_of_encoding_nanoseconds() ->
     split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
     with pytest.raises(ValueError, match="labels must be real"):
         evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
+
+
+def test_majority_baseline_reports_comparable_imbalanced_scores() -> None:
+    frame = pd.DataFrame(
+        {
+            "x": [-2.0, 2.0, -1.0, 1.0, -2.0, -1.0, -3.0, 2.0],
+            "y": [-1, 1, -1, -1, -1, -1, -1, 1],
+        }
+    )
+    split = WalkForwardSplit(train=np.arange(4), test=np.arange(4, 8))
+    metrics = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    assert metrics.loc[0, "majority_accuracy"] == pytest.approx(0.75)
+    assert metrics.loc[0, "majority_balanced_accuracy"] == pytest.approx(0.5)
+    assert metrics.loc[0, "majority_macro_f1"] == pytest.approx(3 / 7)
+
+
+def test_macro_f1_uses_same_heldout_label_set_for_both_classifiers() -> None:
+    frame = pd.DataFrame(
+        {"x": [-2.0, -1.0, -3.0, 2.0, -2.0, 2.0], "y": [-1, -1, -1, 1, 1, 1]}
+    )
+    split = WalkForwardSplit(train=np.arange(4), test=np.arange(4, 6))
+    metrics = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    # The majority class is absent from test; it must not invent a second
+    # supported class when calculating the baseline macro score.
+    assert metrics.loc[0, "test_classes"] == 1
+    assert metrics.loc[0, "majority_balanced_accuracy"] == pytest.approx(0.0)
+    assert metrics.loc[0, "majority_macro_f1"] == pytest.approx(0.0)
+    assert metrics.loc[0, "macro_f1"] == pytest.approx(2 / 3)

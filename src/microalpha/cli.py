@@ -142,7 +142,10 @@ def main() -> None:
     unseen = int(report["unseen_test_rows"].sum())
     print(f"held-out rows with labels absent from training: {unseen}/{evaluated}")
     print("\nmean metrics (equal-weight folds)")
-    scores = metrics[["majority_accuracy", "accuracy", "balanced_accuracy", "macro_f1"]]
+    scores = metrics[[
+        "majority_accuracy", "accuracy", "majority_balanced_accuracy", "balanced_accuracy",
+        "majority_macro_f1", "macro_f1",
+    ]]
     means = scores.mean()
     print(means.to_string())
     variation = {
@@ -171,7 +174,10 @@ def main() -> None:
             purge_rows=[int(split.test[0]) - int(split.train[-1]) - 1 for split in splits],
         )
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
+            "metric_definitions": {
+                "macro_f1_label_support": "observed_heldout_labels",
+            },
             "package_version": __version__,
             "dependencies": {
                 name: version(name) for name in ("numpy", "pandas", "scikit-learn")
