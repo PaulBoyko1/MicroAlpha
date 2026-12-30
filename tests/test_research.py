@@ -282,3 +282,31 @@ def test_neutral_boundary_still_distinguishes_nearby_returns(
     assert add_forward_midprice_labels(
         frame, horizon_events=1, neutral_bps=100.0
     ).loc[0, "direction_1e"] == direction
+
+
+@pytest.mark.parametrize("partition", ["training", "test"])
+@pytest.mark.parametrize("field", ["features", "labels"])
+def test_evaluation_rejects_complex_inputs(partition: str, field: str) -> None:
+    x = np.tile([-1.0, 1.0], 10)
+    y = np.tile([-1, 1], 10)
+    index = 0 if partition == "training" else 10
+    if field == "features":
+        x = x.astype(object)
+        x[index] += 1j
+    else:
+        y = y.astype(object)
+        y[index] += 1j
+    frame = pd.DataFrame({"x": x, "y": y})
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    with pytest.raises(ValueError, match=f"{partition} {field} must be real"):
+        evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
+
+
+def test_evaluation_rejects_datetime_labels_instead_of_encoding_nanoseconds() -> None:
+    frame = pd.DataFrame(
+        {"x": np.tile([-1, 1], 10),
+         "y": pd.to_datetime(np.tile(["2020-01-01", "2020-01-02"], 10))}
+    )
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    with pytest.raises(ValueError, match="labels must be real"):
+        evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
