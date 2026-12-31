@@ -98,6 +98,19 @@ def test_research_json_report_is_reproducible_and_non_overwriting(
     assert report["parameters"]["horizon"] == 1
     assert report["heldout"]["evaluated_rows"] == 47
     assert report["heldout"]["candidate_rows"] == 50
+    pooled = report["pooled_heldout_accuracy"]
+    assert pooled["evaluated_rows"] == 47
+    assert pooled["majority_correct_rows"] == sum(
+        fold["majority_correct_rows"] for fold in report["folds"]
+    )
+    assert pooled["model_correct_rows"] == sum(
+        fold["model_correct_rows"] for fold in report["folds"]
+    )
+    assert pooled["majority_accuracy"] == pytest.approx(pooled["majority_correct_rows"] / 47)
+    assert pooled["accuracy"] == pytest.approx(pooled["model_correct_rows"] / 47)
+    assert pooled["majority_accuracy"] != pytest.approx(
+        report["mean_metrics_equal_weight_folds"]["majority_accuracy"]
+    )
     assert report["heldout"]["coverage"] == pytest.approx(0.94)
     assert len(report["folds"]) == 5
     for i, fold in enumerate(report["folds"]):

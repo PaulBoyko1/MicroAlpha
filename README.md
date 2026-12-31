@@ -160,3 +160,11 @@ both classifiers; compared with earlier reports, macro-F1 may differ when
 a prediction includes a class absent from the held-out labels.
 
 JSON schema version 2 explicitly declares this macro-F1 label support.
+
+
+For ordinary accuracy, reports also aggregate exact correct prediction counts
+across evaluated held-out rows. This pooled accuracy weights each event
+equally, unlike the explicitly equal-weight fold means, and can differ when
+complete-case filtering leaves unequal fold sizes. Pooled metrics are not
+reported for macro-F1 or balanced accuracy, which cannot be recovered by
+simply weighting the corresponding fold averages.
