@@ -28,6 +28,8 @@ class FoldMetrics:
     unseen_test_rows: int
     majority_balanced_accuracy: float
     majority_macro_f1: float
+    model_correct_rows: int
+    majority_correct_rows: int
 
 
 def evaluate_logistic_baseline(
@@ -118,6 +120,8 @@ def evaluate_logistic_baseline(
                 majority_macro_f1=float(f1_score(
                     y_test, majority_pred, labels=test_labels, average="macro", zero_division=0
                 )),
+                model_correct_rows=int(np.count_nonzero(predicted == y_test)),
+                majority_correct_rows=int(np.count_nonzero(majority_pred == y_test)),
             )
         )
     return pd.DataFrame([row.__dict__ for row in rows])

@@ -141,6 +141,20 @@ def main() -> None:
     print(f"\nheld-out row coverage: {evaluated}/{candidates} ({evaluated / candidates:.2%})")
     unseen = int(report["unseen_test_rows"].sum())
     print(f"held-out rows with labels absent from training: {unseen}/{evaluated}")
+    model_correct = int(report["model_correct_rows"].sum())
+    majority_correct = int(report["majority_correct_rows"].sum())
+    pooled_accuracy = {
+        "evaluated_rows": evaluated,
+        "model_correct_rows": model_correct,
+        "majority_correct_rows": majority_correct,
+        "accuracy": model_correct / evaluated,
+        "majority_accuracy": majority_correct / evaluated,
+    }
+    print(f"pooled held-out accuracy: {model_correct}/{evaluated} ({model_correct/evaluated:.2%})")
+    print(
+        f"pooled majority accuracy: {majority_correct}/{evaluated} "
+        f"({majority_correct/evaluated:.2%})"
+    )
     print("\nmean metrics (equal-weight folds)")
     scores = metrics[[
         "majority_accuracy", "accuracy", "majority_balanced_accuracy", "balanced_accuracy",
@@ -199,6 +213,7 @@ def main() -> None:
                 "coverage": evaluated / candidates,
                 "unseen_label_rows": unseen,
             },
+            "pooled_heldout_accuracy": pooled_accuracy,
             "mean_metrics_equal_weight_folds": means.to_dict(),
             "fold_metric_variation": {"fold_count": len(scores), "metrics": variation},
             "folds": fold_audit.to_dict(orient="records"),

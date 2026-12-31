@@ -91,6 +91,8 @@ def test_logistic_baseline_returns_fold_metrics() -> None:
         "unseen_test_rows",
         "majority_balanced_accuracy",
         "majority_macro_f1",
+        "model_correct_rows",
+        "majority_correct_rows",
     ]
     assert len(metrics) == 2
 
@@ -326,6 +328,10 @@ def test_majority_baseline_reports_comparable_imbalanced_scores() -> None:
         frame, feature_columns=["x"], label_column="y", splits=[split]
     )
     assert metrics.loc[0, "majority_accuracy"] == pytest.approx(0.75)
+    assert metrics.loc[0, "majority_correct_rows"] == 3
+    assert metrics.loc[0, "model_correct_rows"] == round(
+        metrics.loc[0, "accuracy"] * metrics.loc[0, "test_rows"]
+    )
     assert metrics.loc[0, "majority_balanced_accuracy"] == pytest.approx(0.5)
     assert metrics.loc[0, "majority_macro_f1"] == pytest.approx(3 / 7)
 
