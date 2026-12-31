@@ -344,3 +344,23 @@ def test_macro_f1_uses_same_heldout_label_set_for_both_classifiers() -> None:
     assert metrics.loc[0, "majority_balanced_accuracy"] == pytest.approx(0.0)
     assert metrics.loc[0, "majority_macro_f1"] == pytest.approx(0.0)
     assert metrics.loc[0, "macro_f1"] == pytest.approx(2 / 3)
+
+
+@pytest.mark.parametrize("duplicate", ["feature", "label"])
+def test_evaluation_rejects_ambiguous_selected_columns(duplicate: str) -> None:
+    values = np.column_stack([np.tile([-1, 1], 10)] * 3)
+    columns = ["x", "x", "y"] if duplicate == "feature" else ["x", "y", "y"]
+    frame = pd.DataFrame(values, columns=columns)
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    with pytest.raises(ValueError, match="selected experiment columns must be unambiguous"):
+        evaluate_logistic_baseline(frame, feature_columns=["x"], label_column="y", splits=[split])
+
+
+def test_evaluation_allows_duplicate_unselected_columns() -> None:
+    values = np.column_stack([np.tile([-1, 1], 10)] * 4)
+    frame = pd.DataFrame(values, columns=["x", "y", "unused", "unused"])
+    split = WalkForwardSplit(train=np.arange(10), test=np.arange(10, 20))
+    metrics = evaluate_logistic_baseline(
+        frame, feature_columns=["x"], label_column="y", splits=[split]
+    )
+    assert metrics.loc[0, "test_rows"] == 10
