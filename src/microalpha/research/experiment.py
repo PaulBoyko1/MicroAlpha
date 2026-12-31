@@ -51,7 +51,11 @@ def evaluate_logistic_baseline(
         raise ValueError("feature columns must be unique")
     if label_column in feature_columns:
         raise ValueError("label column cannot be used as a feature")
-    missing = set(feature_columns + [label_column]) - set(frame.columns)
+    requested = set(feature_columns + [label_column])
+    ambiguous = requested.intersection(frame.columns[frame.columns.duplicated(keep=False)])
+    if ambiguous:
+        raise ValueError(f"selected experiment columns must be unambiguous: {sorted(ambiguous)}")
+    missing = requested - set(frame.columns)
     if missing:
         raise ValueError(f"missing experiment columns: {sorted(missing)}")
     if not splits:
