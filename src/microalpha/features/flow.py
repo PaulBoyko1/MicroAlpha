@@ -84,8 +84,13 @@ def add_top_of_book_ofi(
         & np.isfinite(bs0.to_numpy(dtype=float))
         & np.isfinite(ap0.to_numpy(dtype=float))
         & np.isfinite(as0.to_numpy(dtype=float))
+        & (bp > 0) & (ap > 0) & (bp0 > 0) & (ap0 > 0)
+        & (bs >= 0) & (ask_size >= 0) & (bs0 >= 0) & (as0 >= 0)
     )
-    result["top_of_book_ofi"] = np.where(valid, bid_flow - ask_flow, np.nan)
+    # Negative depth or nonpositive quote prices cannot represent observed
+    # snapshots, even when finite. Do not bridge over an invalid row.
+    flow = bid_flow - ask_flow
+    result["top_of_book_ofi"] = np.where(valid & np.isfinite(flow), flow, np.nan)
     return result
 
 
