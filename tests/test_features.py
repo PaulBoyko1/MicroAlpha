@@ -163,3 +163,19 @@ def test_top_imbalance_and_microprice_reject_negative_size() -> None:
     assert np.isnan(result.loc[0, "queue_imbalance"])
     assert np.isnan(result.loc[0, "microprice"])
     assert np.isnan(result.loc[0, "depth_imbalance_1"])
+
+
+@pytest.mark.parametrize("column,value", [
+    ("bid_size_1", -1.0), ("ask_size_1", -1.0),
+    ("bid_price_1", 0.0), ("ask_price_1", -1.0),
+])
+def test_ofi_invalid_snapshot_breaks_both_adjacent_transitions(column: str, value: float) -> None:
+    frame = pd.DataFrame({
+        "bid_price_1": [100.0] * 4, "ask_price_1": [101.0] * 4,
+        "bid_size_1": [100.0, 110.0, 120.0, 130.0],
+        "ask_size_1": [100.0] * 4,
+    })
+    frame.loc[1, column] = value
+    flow = add_top_of_book_ofi(frame)["top_of_book_ofi"]
+    assert flow.iloc[:3].isna().all()
+    assert flow.iloc[3] == pytest.approx(10.0)
